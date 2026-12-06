@@ -6,6 +6,19 @@ license = "GPL-3.0-only"
 repository = "https://github.com/grapedjuice/ytm-rs"
 description = "Native YouTube Music client"
 
+[[example]]
+name = "ytm_tv"
+path = "src/main.rs"
+crate-type = ["cdylib"]
+required-features = ["android-tv"]
+
+[features]
+android-tv = []
+
+[target.'cfg(target_os = "android")'.dependencies]
+winit = { version = "0.30.13", default-features = false, features = ["android-native-activity"] }
+eframe = { version = "0.37", default-features = false, features = ["android-native-activity"] }
+
 [dependencies]
 anyhow = "1.0.104"
 base64 = "0.22.1"

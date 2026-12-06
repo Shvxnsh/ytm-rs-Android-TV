@@ -72,7 +72,27 @@ use crossbeam_channel::unbounded;
 pub const DEFAULT_SIZE: [f32; 2] = [1200.0, 780.0];
 pub const MIN_SIZE: [f32; 2] = [760.0, 480.0];
 
+#[cfg(target_os = "android")]
+static ANDROID_DATA: OnceLock<std::path::PathBuf> = OnceLock::new();
+
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+fn android_main(app: winit::platform::android::activity::AndroidApp) {
+    let Some(path) = app.internal_data_path() else { return };
+    ANDROID_DATA.get_or_init(|| path);
+    if let Err(error) = run_player(app) {
+        log::error!("Android TV player startup failed: {error}");
+    }
+}
+
+#[cfg(not(target_os = "android"))]
 fn main() -> eframe::Result {
+    run_player()
+}
+
+fn run_player(
+    #[cfg(target_os = "android")] android_app: winit::platform::android::activity::AndroidApp,
+) -> eframe::Result {
     // glibc gives each thread that allocates its own heap (up to 8 per core), and what a
     // song frees in one isn't reused by the next song's threads: on Linux the app grew a
     // few MB with every song. Two heaps keep the freed memory in use. And big blocks (a
@@ -90,44 +110,47 @@ fn main() -> eframe::Result {
             unsafe { libc::mallopt(libc::M_MMAP_THRESHOLD, 128 * 1024) };
         }
     }
-    // The updater's helper, run from its copy in the updates folder.
-    if update::apply_main() {
-        return Ok(());
-    }
-    // A relaunch: let the copy that started this one finish exiting.
-    update::wait_for_predecessor();
-    // Child-process modes for the webview windows (see login.rs / turnstile.rs).
-    let mut args = std::env::args_os().skip(1);
-    if let (Some(flag), Some(dir)) = (args.next(), args.next()) {
-        if flag == login::FLAG || flag == login::SPOTIFY_FLAG || flag == turnstile::FLAG {
-            // The parent hands its proxy setting down through the environment.
-            proxy::init(std::path::Path::new(""));
-            let language = args.next().and_then(|arg| arg.into_string().ok());
-            i18n::init(language.as_deref());
-        }
-        if flag == login::FLAG {
-            login::child_main(login::Site::Google, dir.into());
+    #[cfg(not(target_os = "android"))]
+    {
+        // The updater's helper, run from its copy in the updates folder.
+        if update::apply_main() {
             return Ok(());
         }
-        if flag == login::SPOTIFY_FLAG {
-            login::child_main(login::Site::Spotify, dir.into());
+        // A relaunch: let the copy that started this one finish exiting.
+        update::wait_for_predecessor();
+        // Child-process modes for the webview windows (see login.rs / turnstile.rs).
+        let mut args = std::env::args_os().skip(1);
+        if let (Some(flag), Some(dir)) = (args.next(), args.next()) {
+            if flag == login::FLAG || flag == login::SPOTIFY_FLAG || flag == turnstile::FLAG {
+                // The parent hands its proxy setting down through the environment.
+                proxy::init(std::path::Path::new(""));
+                let language = args.next().and_then(|arg| arg.into_string().ok());
+                i18n::init(language.as_deref());
+            }
+            if flag == login::FLAG {
+                login::child_main(login::Site::Google, dir.into());
+                return Ok(());
+            }
+            if flag == login::SPOTIFY_FLAG {
+                login::child_main(login::Site::Spotify, dir.into());
+                return Ok(());
+            }
+            if flag == turnstile::FLAG {
+                turnstile::child_main(dir.into());
+                return Ok(());
+            }
+        }
+        // A jam link (`ytm-rs://jam/CODE` or the https share link): hand it to the running
+        // instance if there is one, else join once this one is up. Before `init_logging`,
+        // which would truncate the running instance's log file.
+        if let Some(code) = deeplink::from_args() {
+            if deeplink::forward_to_running(&code) {
+                return Ok(());
+            }
+            deeplink::push(code);
+        } else if deeplink::forward_show() {
             return Ok(());
         }
-        if flag == turnstile::FLAG {
-            turnstile::child_main(dir.into());
-            return Ok(());
-        }
-    }
-    // A jam link (`ytm-rs://jam/CODE` or the https share link): hand it to the running
-    // instance if there is one, else join once this one is up. Before `init_logging`,
-    // which would truncate the running instance's log file.
-    if let Some(code) = deeplink::from_args() {
-        if deeplink::forward_to_running(&code) {
-            return Ok(());
-        }
-        deeplink::push(code);
-    } else if deeplink::forward_show() {
-        return Ok(());
     }
     init_logging();
     settle_window_system();
@@ -169,6 +192,11 @@ fn main() -> eframe::Result {
         viewport = viewport.with_transparent(true);
     }
     let options = eframe::NativeOptions {
+        #[cfg(target_os = "android")]
+        android_app: Some(android_app),
+        #[cfg(target_os = "android")]
+        viewport: viewport.with_fullscreen(true),
+        #[cfg(not(target_os = "android"))]
         viewport,
         renderer: match renderer {
             renderer::Renderer::OpenGl => eframe::Renderer::Glow,
@@ -536,6 +564,10 @@ fn settle_window_system() {
 }
 
 pub fn data_dir() -> std::path::PathBuf {
+    #[cfg(target_os = "android")]
+    if let Some(dir) = ANDROID_DATA.get() {
+        return dir.clone();
+    }
     if let Some(d) = std::env::var_os("YTM_DATA_DIR") {
         return d.into();
     }
