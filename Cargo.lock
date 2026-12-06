@@ -8164,6 +8164,7 @@ dependencies = [
  "winresource",
  "wry",
  "zip",
+ "winit",
 ]
 
 [[package]]

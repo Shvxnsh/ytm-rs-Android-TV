@@ -1,0 +1,53 @@
+name: Android TV debug APK
+on:
+  push:
+    branches: [android-tv]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-tv-build
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the TV target
+        run: |
+          rustup target add aarch64-linux-android
+          cargo metadata --locked --format-version 1 > "$RUNNER_TEMP/metadata.json"
+          jq -e '.packages[] | select(.name == "ytm-rs") | .targets[] | select(.name == "ytm_tv" and .crate_types == ["cdylib"])' "$RUNNER_TEMP/metadata.json"
+      - name: Compile and check the original player
+        run: |
+          set -eu
+          bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC_aarch64_linux_android="$bin/aarch64-linux-android24-clang"
+          export CXX_aarch64_linux_android="$bin/aarch64-linux-android24-clang++"
+          export AR_aarch64_linux_android="$bin/llvm-ar"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CC_aarch64_linux_android"
+          cargo build --locked --target aarch64-linux-android --example ytm_tv --features android-tv
+          so=target/aarch64-linux-android/debug/examples/libytm_tv.so
+          "$bin/llvm-readelf" --dyn-syms --wide "$so" > "$RUNNER_TEMP/exports"
+          grep -w ANativeActivity_onCreate "$RUNNER_TEMP/exports"
+          mkdir -p "$RUNNER_TEMP/apk/lib/arm64-v8a"
+          "$bin/llvm-strip" -o "$RUNNER_TEMP/apk/lib/arm64-v8a/libytm_tv.so" "$so"
+      - name: Package, align and verify debug APK
+        run: |
+          set -eu
+          bt=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          jar="$ANDROID_HOME/platforms/android-35/android.jar"
+          "$bt/aapt2" link -I "$jar" --manifest android/AndroidManifest.xml --min-sdk-version 24 --target-sdk-version 35 -o "$RUNNER_TEMP/apk/base.apk"
+          cd "$RUNNER_TEMP/apk"
+          zip -0 base.apk lib/arm64-v8a/libytm_tv.so
+          "$bt/zipalign" -P 16 -f 4 base.apk aligned.apk
+          keytool -genkeypair -keystore debug.p12 -storepass android -alias androiddebugkey -dname "CN=Android Debug" -keyalg RSA -validity 365
+          "$bt/apksigner" sign --ks debug.p12 --ks-pass pass:android --out ytm-rs-tv-debug.apk aligned.apk
+          "$bt/apksigner" verify --verbose ytm-rs-tv-debug.apk
+          "$bt/aapt2" dump badging ytm-rs-tv-debug.apk | grep leanback-launchable-activity
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ytm-rs-tv-arm64-debug
+          path: ${{ runner.temp }}/apk/ytm-rs-tv-debug.apk
+          retention-days: 3
