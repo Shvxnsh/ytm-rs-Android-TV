@@ -1,5 +1,7 @@
 name: Android TV debug APK
 on:
+  push:
+    tags: ['android-tv-build-1']
   workflow_dispatch:
 permissions:
   contents: read
