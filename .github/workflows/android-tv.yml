@@ -1,7 +1,5 @@
 name: Android TV debug APK
 on:
-  push:
-    branches: [android-tv]
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,7 +9,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - name: Check the TV target
