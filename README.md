@@ -1,3 +1,5 @@
+> **The Android TV project has moved to [YTM Tuned](https://github.com/Shvxnsh/YTM-Tuned-Android-TV).** Find the current APK, screenshots, and remote guide in the standalone repository.
+
 ## Android TV preview
 
 This fork adds an ARM32 Android TV port of [ytm-rs](https://github.com/grapedjuice/ytm-rs) on the `tv-preview` branch.
