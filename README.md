@@ -1,3 +1,23 @@
+## Android TV preview
+
+This fork adds an ARM32 Android TV port of [ytm-rs](https://github.com/grapedjuice/ytm-rs) on the `tv-preview` branch.
+
+- **Download:** [Croma preview 4 APK](https://github.com/Shvxnsh/ytm-rs-Android-TV/releases/tag/android-tv-0.4.1-croma-preview.4)
+- **TV guide:** [Installation, D-pad controls, and verification notes](https://github.com/Shvxnsh/ytm-rs-Android-TV/blob/tv-preview/docs/ANDROID-TV.md)
+- **Target:** Croma SWTV-22AE-FHD and other Android 8+ ARM32 TVs.
+
+Preview 4 carries the Build 18 APK and is signed with a temporary CI test key. You may need to uninstall an older copy before installing it. The latest Build 18 on-TV pass is still pending.
+
+### Android TV screenshots
+
+Real Croma TV captures from earlier device checks; the Build 18 performance changes have not had a new screenshot pass.
+
+| Home | Lyrics | Settings and D-pad focus |
+| --- | --- | --- |
+| ![TV Home](https://raw.githubusercontent.com/Shvxnsh/ytm-rs-Android-TV/tv-preview/docs/android-tv/screenshots/home.webp) | ![TV lyrics](https://raw.githubusercontent.com/Shvxnsh/ytm-rs-Android-TV/tv-preview/docs/android-tv/screenshots/lyrics.webp) | ![Settings focus](https://raw.githubusercontent.com/Shvxnsh/ytm-rs-Android-TV/tv-preview/docs/android-tv/screenshots/settings-focus.webp) |
+
+---
+
 <div align="center">
   <img src="assets/icon/icon.png" alt="ytm-rs app icon" width="96">
   <h1>ytm-rs</h1>
